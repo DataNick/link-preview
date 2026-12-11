@@ -4,10 +4,12 @@ version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
 authors = [
-    { name = "Nick Altobelli", email = "nmhalt@gmail.com" }
+    { name = "Nick Altobelli", email = "" }
 ]
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+    "fastapi[standard]>=0.167.0",
+]
 
 [project.scripts]
 link-preview-api = "link_preview_api:main"
