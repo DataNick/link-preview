@@ -31,7 +31,7 @@ def preview(url: str):
   
     soup = BeautifulSoup(r.text, "html.parser")
     title = soup.title.string if soup.title else "No title found"
-    return {"url": url, "title": title, "preview": soup.prettify()}
+    return {"url": url, "title": title}
 
 
 # return {"url": url, "preview": f"Preview for {url} would be generated here."}
