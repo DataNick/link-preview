@@ -18,19 +18,25 @@ def root():
 def health():
     return {"ok": True}
 
+@app.get("/items/{item_id}")
+def read_item(item_id: int):  
+    return {"item_id": "The item_id is: " + str(item_id)}
+
 # a GET request can be cached by browsers and CDNs, so we can use it for link previews.
 @app.get("/preview")
 def preview(url: str):
     try:
-        r = httpx.get(url, follow_redirects=True, timeout=10.0)
+        headers = {"User-Agent": "Mozilla/5.0 (compatible; LinkPreviewBot/0.1)"}
+        r = httpx.get(url, headers=headers, follow_redirects=True, timeout=10.0)
         r.raise_for_status()  # Raise an exception for HTTP errors
     except httpx.RequestError as e:
-        raise HTTPException(status_code=400, detail=f"Request error: {e}")
+        raise HTTPException(status_code=502, detail=f"Could not reach URL: {type(e).__name__}")
     except httpx.HTTPStatusError as e:
-        raise HTTPException(status_code=e.response.status_code, detail=f"HTTP error: {e.response.text}") 
+        # raise HTTPException(status_code=e.response.status_code, detail=f"HTTP error: {e.response.text}")
+        raise HTTPException(status_code=502, detail=f"Upstream returned error: {e.response.status_code} - {e.response.reason_phrase}") 
   
     soup = BeautifulSoup(r.text, "html.parser")
-    title = soup.title.string if soup.title else "No title found"
+    title = soup.title.string if soup.title and soup.title.strip() else None
     return {"url": url, "title": title}
 
 
