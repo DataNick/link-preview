@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi import HTTPException
 import httpx
-from bs4 import BeautifulSoup
+from link_preview_api.preview_parser import extract_tags
 
 app = FastAPI()
 
@@ -18,25 +18,39 @@ def root():
 def health():
     return {"ok": True}
 
+@app.get("/items/{item_id}")
+def read_item(item_id: int):  
+    return {"item_id": "The item_id is: " + str(item_id)}
+
 # a GET request can be cached by browsers and CDNs, so we can use it for link previews.
 @app.get("/preview")
 def preview(url: str):
     try:
-        r = httpx.get(url, follow_redirects=True, timeout=10.0)
+        headers = {"User-Agent": "Mozilla/5.0 (compatible; LinkPreviewBot/0.1)"}
+        r = httpx.get(url, headers=headers, follow_redirects=True, timeout=10.0)
         r.raise_for_status()  # Raise an exception for HTTP errors
     except httpx.RequestError as e:
-        raise HTTPException(status_code=400, detail=f"Request error: {e}")
+        raise HTTPException(status_code=502, detail=f"Could not reach URL: {type(e).__name__}")
     except httpx.HTTPStatusError as e:
-        raise HTTPException(status_code=e.response.status_code, detail=f"HTTP error: {e.response.text}") 
+        # raise HTTPException(status_code=e.response.status_code, detail=f"HTTP error: {e.response.text}")
+        raise HTTPException(status_code=502, detail=f"Upstream returned error: {e.response.status_code} - {e.response.reason_phrase}") 
   
-    soup = BeautifulSoup(r.text, "html.parser")
-    title = soup.title.string if soup.title else "No title found"
-    return {"url": url, "title": title, "preview": soup.prettify()}
+
+    return extract_tags(r.text, str(r.url))
+
+# {"title":"GitHub · Change is constant. GitHub keeps you ahead. · GitHub",
+# "description":"Join the world's most widely adopted, AI-powered developer platform where millions of developers, businesses, and the largest open source community build software that advances humanity.",
+# "image":"https://images.ctfassets.net/8aevphvgewt8/76epZKB2wF998m4e4bLLXn/c505f20b00ec70b88b1be5aec42c4be4/OG_image.jpg",
+# "site_name":"GitHub",
+# "url":"https://github.com/"
+# }
+    # return {"url": url, "title": extracted_data["title"], "description": extracted_data["description"], "image": extracted_data["image"], "site_name": extracted_data["site_name"], "url": extracted_data["url"], "meta_tags": extracted_data["meta_tags"]}
 
 
 # return {"url": url, "preview": f"Preview for {url} would be generated here."}
 
 # curl "http://127.0.0.1:8000/preview?url=https://www.linkedin.com/"
 # curl "http://127.0.0.1:8000/preview?url=https://ca.yahoo.com/"
+# curl "http://127.0.0.1:8000/preview?url=https://github.com"
 
     
