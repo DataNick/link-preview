@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi import HTTPException
 import httpx
-from bs4 import BeautifulSoup
+from link_preview_api.preview_parser import extract_tags
 
 app = FastAPI()
 
@@ -35,14 +35,22 @@ def preview(url: str):
         # raise HTTPException(status_code=e.response.status_code, detail=f"HTTP error: {e.response.text}")
         raise HTTPException(status_code=502, detail=f"Upstream returned error: {e.response.status_code} - {e.response.reason_phrase}") 
   
-    soup = BeautifulSoup(r.text, "html.parser")
-    title = soup.title.string if soup.title and soup.title.strip() else None
-    return {"url": url, "title": title}
+
+    return extract_tags(r.text, str(r.url))
+
+# {"title":"GitHub · Change is constant. GitHub keeps you ahead. · GitHub",
+# "description":"Join the world's most widely adopted, AI-powered developer platform where millions of developers, businesses, and the largest open source community build software that advances humanity.",
+# "image":"https://images.ctfassets.net/8aevphvgewt8/76epZKB2wF998m4e4bLLXn/c505f20b00ec70b88b1be5aec42c4be4/OG_image.jpg",
+# "site_name":"GitHub",
+# "url":"https://github.com/"
+# }
+    # return {"url": url, "title": extracted_data["title"], "description": extracted_data["description"], "image": extracted_data["image"], "site_name": extracted_data["site_name"], "url": extracted_data["url"], "meta_tags": extracted_data["meta_tags"]}
 
 
 # return {"url": url, "preview": f"Preview for {url} would be generated here."}
 
 # curl "http://127.0.0.1:8000/preview?url=https://www.linkedin.com/"
 # curl "http://127.0.0.1:8000/preview?url=https://ca.yahoo.com/"
+# curl "http://127.0.0.1:8000/preview?url=https://github.com"
 
     
