@@ -40,7 +40,7 @@ def extract_tags(html_string: str, page_url: str) -> dict:
     title = meta_content(soup, property="og:title") or page_title(soup)
     description = meta_content(soup, property="og:description") or meta_content(soup, name="description")
     canonical_url = meta_content(soup, property="og:url") or page_url
-    image = meta_content(soup, property="og:image")
+    image = meta_content(soup, property="og:image") or meta_content(soup, name="twitter:image")
     return {
         "title": title,
         "description": description,
