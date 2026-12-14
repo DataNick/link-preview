@@ -49,7 +49,7 @@ def extract_tags(html_string: str, page_url: str) -> dict:
         "description": description,
         "image": urljoin(page_url, image) if image else None,
         "site_name": meta_content(soup, property="og:site_name") or None,
-        "url": canonical_url,
+        "url": canonical_url
     }
 
 def ssrf_check(url: str) -> bool:
