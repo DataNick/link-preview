@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi import HTTPException
 import httpx
 from link_preview_api.preview_parser import extract_tags
+from link_preview_api.preview_parser import ssrf_check
 
 app = FastAPI()
 
@@ -25,6 +26,8 @@ def read_item(item_id: int):
 # a GET request can be cached by browsers and CDNs, so we can use it for link previews.
 @app.get("/preview")
 def preview(url: str):
+    if ssrf_check(url):
+      raise HTTPException(status_code=400, detail="URL points to a private or internal address")
     try:
         headers = {"User-Agent": "Mozilla/5.0 (compatible; LinkPreviewBot/0.1)"}
         r = httpx.get(url, headers=headers, follow_redirects=True, timeout=10.0)
@@ -52,5 +55,6 @@ def preview(url: str):
 # curl "http://127.0.0.1:8000/preview?url=https://www.linkedin.com/"
 # curl "http://127.0.0.1:8000/preview?url=https://ca.yahoo.com/"
 # curl "http://127.0.0.1:8000/preview?url=https://github.com"
+# curl "http://127.0.0.1:8000/preview?url=http://127.0.0.1:8000"
 
     
