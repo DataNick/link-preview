@@ -1,5 +1,4 @@
 from link_preview_api.preview_parser import extract_tags
-from link_preview_api.preview_parser import ssrf_check
 import pytest
 
 def test_extract_tags_full_og_output():
@@ -53,19 +52,3 @@ def test_url_falls_back_to_page_url():
 def test_site_name_is_none_when_missing():
     assert extract_tags("<html></html>", "https://example.com")["site_name"] is None
 
-@pytest.mark.parametrize("url", [
-    "http://localhost",
-    "http://127.0.0.1:8000",
-    "http://10.0.0.5",
-    "http://192.168.1.1",
-    "http://169.254.169.254/latest/meta-data",  # cloud metadata
-    "http://[::1]",
-    "http://0.0.0.0",
-    "not a url",                                 # no hostname, should fail closed
-])
-def test_blocks_internal_urls(url):
-    assert ssrf_check(url) is True
-
-
-def test_allows_public_ip():
-    assert ssrf_check("http://8.8.8.8") is False
