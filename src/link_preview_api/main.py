@@ -3,6 +3,7 @@ from fastapi import HTTPException
 import httpx
 from link_preview_api.preview_parser import extract_tags
 from link_preview_api.preview_parser import ssrf_check
+from link_preview_api.schemas import PreviewResponse
 
 app = FastAPI()
 
@@ -24,7 +25,7 @@ def read_item(item_id: int):
     return {"item_id": "The item_id is: " + str(item_id)}
 
 # a GET request can be cached by browsers and CDNs, so we can use it for link previews.
-@app.get("/preview")
+@app.get("/preview", response_model=PreviewResponse)
 def preview(url: str):
     if ssrf_check(url):
       raise HTTPException(status_code=400, detail="URL points to a private or internal address")
