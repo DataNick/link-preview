@@ -31,7 +31,7 @@ def preview(url: str):
       raise HTTPException(status_code=400, detail="URL points to a private or internal address")
     try:
         headers = {"User-Agent": "Mozilla/5.0 (compatible; LinkPreviewBot/0.1)"}
-        r = httpx.get(url, headers=headers, follow_redirects=True, timeout=10.0)
+        r = httpx.get(url, headers=headers, follow_redirects=True, timeout=5.0)
         r.raise_for_status()  # Raise an exception for HTTP errors
     except httpx.RequestError as e:
         raise HTTPException(status_code=502, detail=f"Could not reach URL: {type(e).__name__}")
