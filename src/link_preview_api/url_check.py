@@ -12,7 +12,7 @@ def ssrf_check(url: str) -> bool:
         bool: True if the URL is potentially vulnerable to SSRF, False otherwise. 
     """
     try:
-        parsed = urlparse(url)
+        parsed = urlparse(url) #if it raised a ValueError, except is triggered and returns True (fail-closed)
         hostname = parsed.hostname
         if not hostname:
             return True  # Invalid URL, treat as potentially vulnerable
@@ -23,11 +23,11 @@ def ssrf_check(url: str) -> bool:
 
         # 2. Resolve hostname to IP address (handles both domain names and raw IPs)
         # Note: gethostbyname only handles IPv4; getaddrinfo handles both IPv4 and IPv6
-        addr_info = socket.getaddrinfo(hostname, None)
+        addr_info = socket.getaddrinfo(hostname, None) # raisessocket.gaierror when DNS can't find the name
         
         for info in addr_info:
             ip_str = info[4][0]
-            ip = ipaddress.ip_address(ip_str)
+            ip = ipaddress.ip_address(ip_str) # raises ValueError if it gets something that isn't an IP.
             
             # 3. Check if the IP is loopback, private (RFC 1918), link-local, or reserved
             if (
