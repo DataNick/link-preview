@@ -16,6 +16,7 @@ def root():
 # it's functionally equivalent to:
 # def health(): ...
 # health = app.get("/health")(health)
+
 @app.get("/health")
 def health():
     return {"ok": True}
@@ -39,8 +40,18 @@ def preview(url: str):
         # raise HTTPException(status_code=e.response.status_code, detail=f"HTTP error: {e.response.text}")
         raise HTTPException(status_code=502, detail=f"Upstream returned error: {e.response.status_code} - {e.response.reason_phrase}") 
   
-
     return extract_tags(r.text, str(r.url))
+
+
+
+
+
+
+
+
+
+
+
 
 # {"title":"GitHub · Change is constant. GitHub keeps you ahead. · GitHub",
 # "description":"Join the world's most widely adopted, AI-powered developer platform where millions of developers, businesses, and the largest open source community build software that advances humanity.",
