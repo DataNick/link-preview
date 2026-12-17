@@ -1,5 +1,6 @@
 import ipaddress
 import socket
+import asyncio
 from urllib.parse import urlparse
 
 def is_local_hostname(hostname: str) -> bool:
@@ -38,7 +39,7 @@ def is_unsafe_ip(ip: str) -> bool:
         # If the IP address is invalid, consider it unsafe.
         return True
 
-def ssrf_check(url: str) -> bool:
+async def ssrf_check(url: str) -> bool:
     """
     Checks if the given URL is potentially vulnerable to SSRF (Server-Side Request Forgery).
 
@@ -66,7 +67,9 @@ def ssrf_check(url: str) -> bool:
 
         # 2. Resolve hostname to IP address (handles both domain names and raw IPs)
         # Note: gethostbyname only handles IPv4; getaddrinfo handles both IPv4 and IPv6
-        addr_info = socket.getaddrinfo(hostname, None) # raisessocket.gaierror when DNS can't find the name
+        loop = asyncio.get_running_loop()                # 1. get the event loop
+        addr_info = await loop.getaddrinfo(hostname, None) # 2. run getaddrinfo in the event loop (async)
+        # addr_info = socket.getaddrinfo(hostname, None) # raisessocket.gaierror when DNS can't find the name
         
         for info in addr_info:
             ip_str = info[4][0]
