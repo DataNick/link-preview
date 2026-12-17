@@ -12,17 +12,17 @@ from link_preview_api.url_check import ssrf_check
     "http://0.0.0.0",
     "not a url",
 ])
-def test_blocks_internal_urls(url):
-    assert ssrf_check(url) is True
+async def test_blocks_internal_urls(url):
+    assert await ssrf_check(url) is True
 
 
-def test_allows_public_ip():
-    assert ssrf_check("http://8.8.8.8") is False
+async def test_allows_public_ip():
+    assert await ssrf_check("http://8.8.8.8") is False
 
 
-def test_blocks_domain_resolving_to_private_ip(monkeypatch):
-    def fake_getaddrinfo(host, port):
+async def test_blocks_domain_resolving_to_private_ip(monkeypatch):
+    def fake_getaddrinfo(host, port, *args, **kwargs):
         return [(None, None, None, None, ("10.0.0.5", 0))]
 
     monkeypatch.setattr(socket, "getaddrinfo", fake_getaddrinfo)
-    assert ssrf_check("http://innocent-looking.com") is True
+    assert await ssrf_check("http://innocent-looking.com") is True

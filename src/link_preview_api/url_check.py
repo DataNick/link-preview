@@ -1,8 +1,45 @@
 import ipaddress
 import socket
+import asyncio
 from urllib.parse import urlparse
 
-def ssrf_check(url: str) -> bool:
+def is_local_hostname(hostname: str) -> bool:
+    """
+    Checks if the given hostname is a local hostname.
+
+    Args:
+        hostname (str): The hostname to check.
+    Returns:
+        bool: True if the hostname is local, False otherwise.
+    """
+    local_hostnames = {"localhost", "ip6-localhost", "ip6-loopback"}
+    if hostname in local_hostnames or hostname.endswith(".local"):
+        return True
+    return False
+
+def is_unsafe_ip(ip: str) -> bool:
+    """
+    Checks if the given IP address is unsafe (loopback, private, link-local, or reserved).
+
+    Args:
+        ip (str): The IP address to check.
+    Returns:
+        bool: True if the IP address is unsafe, False otherwise.
+    """
+    try:
+        ip_obj = ipaddress.ip_address(ip)
+        return (
+            ip_obj.is_loopback
+            or ip_obj.is_private
+            or ip_obj.is_link_local
+            or ip_obj.is_reserved
+            or ip_obj.is_unspecified
+        )
+    except ValueError:
+        # If the IP address is invalid, consider it unsafe.
+        return True
+
+async def ssrf_check(url: str) -> bool:
     """
     Checks if the given URL is potentially vulnerable to SSRF (Server-Side Request Forgery).
 
@@ -13,30 +50,30 @@ def ssrf_check(url: str) -> bool:
     """
     try:
         parsed = urlparse(url) #if it raised a ValueError, except is triggered and returns True (fail-closed)
+        # print(parsed.scheme)   # "https"
+        # print(parsed.netloc)   # "example.com"
+        # print(parsed.path)     # "/page"
+        # print(parsed.params)   # "" (usually blank)
+        # print(parsed.query)    # "q=test"
+        # print(parsed.fragment) # "section"
         hostname = parsed.hostname
         if not hostname:
             return True  # Invalid URL, treat as potentially vulnerable
 
         # 1. Check common local hostnames
-        if hostname in ("localhost", "ip6-localhost", "ip6-loopback") or hostname.endswith(".local"):
+        if is_local_hostname(hostname):
             return True
+            
 
         # 2. Resolve hostname to IP address (handles both domain names and raw IPs)
         # Note: gethostbyname only handles IPv4; getaddrinfo handles both IPv4 and IPv6
-        addr_info = socket.getaddrinfo(hostname, None) # raisessocket.gaierror when DNS can't find the name
+        loop = asyncio.get_running_loop()                # 1. get the event loop
+        addr_info = await loop.getaddrinfo(hostname, None) # 2. run getaddrinfo in the event loop (async)
+        # addr_info = socket.getaddrinfo(hostname, None) # raisessocket.gaierror when DNS can't find the name
         
         for info in addr_info:
             ip_str = info[4][0]
-            ip = ipaddress.ip_address(ip_str) # raises ValueError if it gets something that isn't an IP.
-            
-            # 3. Check if the IP is loopback, private (RFC 1918), link-local, or reserved
-            if (
-                ip.is_loopback
-                or ip.is_private
-                or ip.is_link_local
-                or ip.is_reserved
-                or ip.is_unspecified
-            ):
+            if is_unsafe_ip(ip_str):
                 return True
 
         return False

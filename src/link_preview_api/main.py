@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi import HTTPException
 import httpx
+import asyncio
 from link_preview_api.preview_parser import extract_tags
 from link_preview_api.schemas import PreviewResponse
 from link_preview_api.url_check import ssrf_check
@@ -16,6 +17,7 @@ def root():
 # it's functionally equivalent to:
 # def health(): ...
 # health = app.get("/health")(health)
+
 @app.get("/health")
 def health():
     return {"ok": True}
@@ -26,21 +28,37 @@ def read_item(item_id: int):
 
 # a GET request can be cached by browsers and CDNs, so we can use it for link previews.
 @app.get("/preview", response_model=PreviewResponse)
-def preview(url: str):
-    if ssrf_check(url):
+async def preview(url: str):
+    if await ssrf_check(url):
       raise HTTPException(status_code=400, detail="URL points to a private or internal address")
     try:
         headers = {"User-Agent": "Mozilla/5.0 (compatible; LinkPreviewBot/0.1)"}
-        r = httpx.get(url, headers=headers, follow_redirects=True, timeout=10.0)
-        r.raise_for_status()  # Raise an exception for HTTP errors
+        async with httpx.AsyncClient() as client:
+            # Redirects get around your check. follow_redirects=True means a public URL can redirect to http://169.254.169.254, 
+            # and ssrf_check never sees it. That's a good next task: turn redirects off and check each hop yourself.
+            # TODO(security): follow_redirects=True bypasses ssrf_check. A public URL can
+            # redirect to an internal address (e.g. http://169.254.169.254). Fix: set
+            # follow_redirects=False, loop manually, and run ssrf_check on each Location hop.
+            r = await client.get(url, headers=headers, follow_redirects=True, timeout=5.0)
+            r.raise_for_status()  # Raise an exception for HTTP errors
     except httpx.RequestError as e:
         raise HTTPException(status_code=502, detail=f"Could not reach URL: {type(e).__name__}")
     except httpx.HTTPStatusError as e:
         # raise HTTPException(status_code=e.response.status_code, detail=f"HTTP error: {e.response.text}")
         raise HTTPException(status_code=502, detail=f"Upstream returned error: {e.response.status_code} - {e.response.reason_phrase}") 
   
-
     return extract_tags(r.text, str(r.url))
+
+
+
+
+
+
+
+
+
+
+
 
 # {"title":"GitHub · Change is constant. GitHub keeps you ahead. · GitHub",
 # "description":"Join the world's most widely adopted, AI-powered developer platform where millions of developers, businesses, and the largest open source community build software that advances humanity.",
