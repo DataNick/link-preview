@@ -1,7 +1,6 @@
 from fastapi import FastAPI
 from fastapi import HTTPException
 import httpx
-import asyncio
 from link_preview_api.preview_parser import extract_tags
 from link_preview_api.schemas import PreviewResponse
 from link_preview_api.url_check import ssrf_check
