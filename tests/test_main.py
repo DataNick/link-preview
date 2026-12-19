@@ -9,6 +9,9 @@ client = TestClient(app)
 async def fake_ssrf_check(url):
     return False
 
+async def fake_second_ssrf_check_test_internal(url):
+    return "127.0.0.1" in url
+
 # def test_preview_rejects_internal_url():
 #     response = client.get("/preview", params={"url": "http://127.0.0.1:8000"})
 #     assert response.status_code == 400
@@ -48,3 +51,12 @@ def test_preview_site_error(monkeypatch):
     )
     r = client.get("/preview", params={"url": "https://example.com"})
     assert r.status_code == 502
+
+@respx.mock
+def test_preview_blocks_redirect_to_internal(monkeypatch):
+    monkeypatch.setattr("link_preview_api.main.ssrf_check", fake_second_ssrf_check_test_internal)
+    respx.get("https://example.com").mock(
+        return_value=httpx.Response(302, headers={"Location": "http://127.0.0.1:8000"})
+    )
+    r = client.get("/preview", params={"url": "https://example.com"})
+    assert r.status_code == 400
