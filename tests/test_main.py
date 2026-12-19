@@ -1,10 +1,14 @@
+import pytest
 import httpx
 import respx
-import pytest
 from fastapi.testclient import TestClient
-from link_preview_api.main import app
+from link_preview_api.main import DICT_CACHE, app
 
 client = TestClient(app)
+
+@pytest.fixture(autouse=True)
+def clear_cache():
+    DICT_CACHE.clear()
 
 async def fake_ssrf_check(url):
     return False
@@ -60,3 +64,17 @@ def test_preview_blocks_redirect_to_internal(monkeypatch):
     )
     r = client.get("/preview", params={"url": "https://example.com"})
     assert r.status_code == 400
+
+@respx.mock
+def test_preview_uses_cache_on_second_call(monkeypatch):
+    monkeypatch.setattr("link_preview_api.main.ssrf_check", fake_ssrf_check)
+    route = respx.get("https://example.com").mock(
+        return_value = httpx.Response(200, text='<meta property="og:title" content="GitHub">')
+    )
+
+    first = client.get("/preview", params={"url": "https://example.com"})
+    second = client.get("/preview", params={"url": "https://example.com"})
+
+    assert first.status_code == 200
+    assert second.json() == first.json()   # same preview both times
+    assert route.call_count == 1  # Ensure the route was called only once, meaning the second call used the cache
