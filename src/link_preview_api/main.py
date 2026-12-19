@@ -2,8 +2,9 @@ from fastapi import FastAPI
 from fastapi import HTTPException
 import httpx
 import time
+import asyncio
 from link_preview_api.preview_parser import extract_tags
-from link_preview_api.schemas import PreviewResponse
+from link_preview_api.schemas import PreviewResponse, BatchResponse, BatchItem, BatchRequest
 from link_preview_api.url_check import ssrf_check
 
 MAX_REDIRECTS = 5
@@ -12,27 +13,7 @@ DICT_CACHE = {}  # In-memory cache for storing previews
 
 app = FastAPI()
 
-@app.get("/")
-def root():
-    return {"message": "Welcome to the Link Preview API!"}
-
-# @ is a decorator that registers the function with the app instance (server).
-# whenever a request to /health runs, run the health() function and return the response.
-# it's functionally equivalent to:
-# def health(): ...
-# health = app.get("/health")(health)
-
-@app.get("/health")
-def health():
-    return {"ok": True}
-
-@app.get("/items/{item_id}")
-def read_item(item_id: int):  
-    return {"item_id": "The item_id is: " + str(item_id)}
-
-# a GET request can be cached by browsers and CDNs, so we can use it for link previews.
-@app.get("/preview", response_model=PreviewResponse)
-async def preview(url: str):
+async def fetch_preview(url: str) -> PreviewResponse:
     original_url = url  # Store the original URL for caching purposes
     # Check if the URL is already cached and still valid
     entry = DICT_CACHE.get(original_url)
@@ -64,17 +45,63 @@ async def preview(url: str):
         # raise HTTPException(status_code=e.response.status_code, detail=f"HTTP error: {e.response.text}")
         raise HTTPException(status_code=502, detail=f"Upstream returned error: {e.response.status_code} - {e.response.reason_phrase}") 
 
-    result = extract_tags(r.text, str(r.url))  # Cache the successful preview
+    result = PreviewResponse(**extract_tags(r.text, str(r.url)))  # Cache the successful preview
     DICT_CACHE[original_url] = (time.time(), result)
     # return DICT_CACHE[url]  # Return the cached preview
     return result  # Return the cached preview
     # return extract_tags(r.text, str(r.url))
 
+async def fetch_one(url: str) -> BatchItem:
+    try:
+        response = await fetch_preview(url)
+        return BatchItem(url=url, response = response)
+    except HTTPException as e:
+        return BatchItem(url=url, error = e.detail)
 
+@app.get("/")
+def root():
+    return {"message": "Welcome to the Link Preview API!"}
 
+# @ is a decorator that registers the function with the app instance (server).
+# whenever a request to /health runs, run the health() function and return the response.
+# it's functionally equivalent to:
+# def health(): ...
+# health = app.get("/health")(health)
 
+@app.get("/health")
+def health():
+    return {"ok": True}
 
+@app.get("/items/{item_id}")
+def read_item(item_id: int):  
+    return {"item_id": "The item_id is: " + str(item_id)}
 
+# a GET request can be cached by browsers and CDNs, so we can use it for link previews.
+@app.get("/preview", response_model = PreviewResponse)
+async def preview(url: str):
+    return await fetch_preview(url)
+  
+
+#post request because we are sending a list of urls in the request body as json. For example {"urls": ["https://a.com", "https://b.com"]}
+@app.post("/preview/batch", response_model=BatchResponse)
+async def preview_batch(req: BatchRequest):
+    results = await asyncio.gather(*[fetch_one(u) for u in req.urls])
+    return BatchResponse(previews=results)
+    # # Step 1: call fetch_one for each URL. This only CREATES paused coroutines; no code inside runs yet.
+    # coros = [fetch_one("a.com"), fetch_one("b.com")]
+
+    # # Step 2: * unpacks the list, so this is the same as gather(coro_a, coro_b)
+    # pending = asyncio.gather(*coros)
+
+    # # Step 3: await actually RUNS them, together, on the event loop
+    # results = await pending
+    # # results == [BatchItem(a), BatchItem(b)]
+    # coros = []
+    # for u in req.urls:
+    #     coros.append(fetch_one(u))       # no await: just collect the to-dos
+
+    # results = await asyncio.gather(*coros)   # run them all together
+    # return BatchResponse(results=results)
 
 
 
@@ -96,5 +123,7 @@ async def preview(url: str):
 # curl "http://127.0.0.1:8000/preview?url=https://ca.yahoo.com/"
 # curl "http://127.0.0.1:8000/preview?url=https://github.com"
 # curl "http://127.0.0.1:8000/preview?url=http://127.0.0.1:8000"
-
-    
+# curl -X POST http://127.0.0.1:8000/preview/batch \
+# curl -X POST http://127.0.0.1:8000/preview/batch \
+#   -H "Content-Type: application/json" \
+#   -d '{"urls": ["https://example.com", "https://www.python.org", "http://127.0.0.1"]}'

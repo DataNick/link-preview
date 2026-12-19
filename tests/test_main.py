@@ -11,9 +11,7 @@ def clear_cache():
     DICT_CACHE.clear()
 
 async def fake_ssrf_check(url):
-    return False
-
-async def fake_second_ssrf_check_test_internal(url):
+    """Blocks localhost; everything else is treated as public."""
     return "127.0.0.1" in url
 
 # def test_preview_rejects_internal_url():
@@ -58,7 +56,7 @@ def test_preview_site_error(monkeypatch):
 
 @respx.mock
 def test_preview_blocks_redirect_to_internal(monkeypatch):
-    monkeypatch.setattr("link_preview_api.main.ssrf_check", fake_second_ssrf_check_test_internal)
+    monkeypatch.setattr("link_preview_api.main.ssrf_check", fake_ssrf_check)
     respx.get("https://example.com").mock(
         return_value=httpx.Response(302, headers={"Location": "http://127.0.0.1:8000"})
     )
@@ -78,3 +76,24 @@ def test_preview_uses_cache_on_second_call(monkeypatch):
     assert first.status_code == 200
     assert second.json() == first.json()   # same preview both times
     assert route.call_count == 1  # Ensure the route was called only once, meaning the second call used the cache
+
+@respx.mock
+def test_preview_batch_returns_preview_and_error(monkeypatch):
+    monkeypatch.setattr("link_preview_api.main.ssrf_check", fake_ssrf_check)
+    respx.get("https://example.com").mock(
+        return_value = httpx.Response(200, text='<meta property="og:title" content="GitHub">')
+    )
+    respx.get("https://www.example.com").mock(
+        return_value = httpx.Response(200, text='<meta property="og:title" content="GitHub">')
+    )
+    r = client.post("/preview/batch", json=({"urls": ["https://example.com", "http://127.0.0.1:8000", "https://www.example.com"]}))
+    results = r.json()["previews"]
+    assert r.status_code == 200
+    assert [x["url"] for x in results] == ["https://example.com", "http://127.0.0.1:8000", "https://www.example.com"]
+    assert results[0]["response"]["title"] == "GitHub"
+    assert results[1]["error"] == "URL points to a private or internal address"
+    assert results[2]["response"] is not None
+
+    def test_preview_batch_rejects_non_list():
+      r = client.post("/preview/batch", json={"urls": "https://www.example.com"})
+      assert r.status_code == 422
