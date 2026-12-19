@@ -50,6 +50,8 @@ async def ssrf_check(url: str) -> bool:
     """
     try:
         parsed = urlparse(url) #if it raised a ValueError, except is triggered and returns True (fail-closed)
+        if parsed.scheme not in ("http", "https"):
+            return True  # Only allow http and https schemes
         # print(parsed.scheme)   # "https"
         # print(parsed.netloc)   # "example.com"
         # print(parsed.path)     # "/page"

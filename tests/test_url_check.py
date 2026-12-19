@@ -11,6 +11,8 @@ from link_preview_api.url_check import ssrf_check
     "http://[::1]",
     "http://0.0.0.0",
     "not a url",
+    "ftp://example.com",       # new: non-web scheme
+    "file:///etc/passwd",      # new: local file, no hostname
 ])
 async def test_blocks_internal_urls(url):
     assert await ssrf_check(url) is True
