@@ -77,3 +77,44 @@ tests/
 pyproject.toml          # Project metadata and dependencies
 uv.lock                 # Locked dependency versions
 ```
+
+## Performance
+
+`POST /preview/batch` with 20 URLs, one of which (`httpbin.org/delay/3`) always takes 3 seconds. Measured locally with `time curl`.
+
+| Strategy | Cold cache | Warm cache |
+|---|---|---|
+| Sequential (`await` in a loop) | 6.6 s | 0.14 s |
+| Concurrent (`asyncio.gather`) | **3.4 s** | **0.13 s** |
+
+**What this shows**
+- **Concurrency halves cold latency.** Fetches overlap, so a batch takes about as long as its slowest URL instead of the sum of all of them.
+- **Caching removes the network entirely.** Repeat requests are served from an in-memory cache (1-hour TTL), about 50× faster than sequential.
+- **Async helps with waiting, not computing.** With a warm cache there's no I/O to overlap, so sequential and concurrent perform the same.
+
+**How to reproduce**
+```bash
+uvicorn link_preview_api.main:app        # restart to clear the cache
+time curl -s -X POST localhost:8000/preview/batch \
+  -H "Content-Type: application/json" -d @urls.json > /dev/null
+```
+
+**Next steps:** cap concurrency with `asyncio.Semaphore`, share one `httpx.AsyncClient` per batch, and move the cache to Redis.
+
+## Running with Docker
+
+```bash
+docker build -t link-preview .
+docker run --rm -p 8000:8000 link-preview
+```
+
+The API is then available at http://localhost:8000 (try `/health`, or the interactive docs at `/docs`).
+
+The image uses `python:3.14-slim` and installs dependencies with `uv sync --frozen` from `uv.lock`, so the container runs the same versions as local development. Dependencies are installed in their own layer, so rebuilding after a code change takes seconds.
+
+## Running locally
+
+```bash
+uv sync
+uv run uvicorn link_preview_api.main:app --app-dir src --reload
+```
