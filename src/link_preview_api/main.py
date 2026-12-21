@@ -85,7 +85,8 @@ async def preview(url: str):
 #post request because we are sending a list of urls in the request body as json. For example {"urls": ["https://a.com", "https://b.com"]}
 @app.post("/preview/batch", response_model=BatchResponse)
 async def preview_batch(req: BatchRequest):
-    results = await asyncio.gather(*[fetch_one(u) for u in req.urls])
+    results = await asyncio.gather(*[fetch_one(u) for u in req.urls]) # * unpacking operator. Spreads list out into separate arguments
+    # results = [await fetch_one(u) for u in req.urls]
     return BatchResponse(previews=results)
     # # Step 1: call fetch_one for each URL. This only CREATES paused coroutines; no code inside runs yet.
     # coros = [fetch_one("a.com"), fetch_one("b.com")]

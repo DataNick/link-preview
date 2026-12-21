@@ -1,0 +1,24 @@
+{
+  "urls": [
+    "https://github.com",
+    "https://www.python.org",
+    "https://fastapi.tiangolo.com",
+    "https://www.wikipedia.org",
+    "https://developer.mozilla.org",
+    "https://stackoverflow.com",
+    "https://news.ycombinator.com",
+    "https://www.npmjs.com",
+    "https://react.dev",
+    "https://www.typescriptlang.org",
+    "https://nodejs.org",
+    "https://www.docker.com",
+    "https://redis.io",
+    "https://www.postgresql.org",
+    "https://rubyonrails.org",
+    "https://vercel.com",
+    "https://www.cloudflare.com",
+    "https://aws.amazon.com",
+    "https://www.youtube.com",
+    "https://httpbin.org/delay/3"
+  ]
+}
