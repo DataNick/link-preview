@@ -97,6 +97,17 @@ async def preview(url: str):
 async def preview_batch(req: BatchRequest):
     results = await asyncio.gather(*[fetch_one(u) for u in req.urls]) # * unpacking operator. Spreads list out into separate arguments
     # results = [await fetch_one(u) for u in req.urls]
+    # gather puts the tasks on the loop first, then await pauses preview_batch'
+    # gather makes task out of the coroutine fetch_one functions
+    # equivalent of this task = asyncio.create_task(fetch_one(u))
+    # create_task does two things:
+
+    # Wraps the coroutine in a Task object, which tracks whether it's done and holds its result or error.
+    # Puts that task in the event loop's queue to be run.
+    # equivalent of--->
+#     tasks = [asyncio.create_task(fetch_one(u)) for u in req.urls]  # all queued
+    # results = [await t for t in tasks]                          # collect in order. awaits one at a time. 
+    
     return BatchResponse(previews=results)
     # # Step 1: call fetch_one for each URL. This only CREATES paused coroutines; no code inside runs yet.
     # coros = [fetch_one("a.com"), fetch_one("b.com")]
@@ -104,7 +115,7 @@ async def preview_batch(req: BatchRequest):
     # # Step 2: * unpacks the list, so this is the same as gather(coro_a, coro_b)
     # pending = asyncio.gather(*coros)
 
-    # # Step 3: await actually RUNS them, together, on the event loop
+    # # Step 3: gather actually RUNS them, together, on the event loop. gather queues the work
     # results = await pending
     # # results == [BatchItem(a), BatchItem(b)]
     # coros = []
