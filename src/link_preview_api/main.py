@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi import HTTPException
 import httpx
-import time
+# import time Remove DICT_CACHE in favour of REDIS caching so time isn't needed.
 import asyncio
 import os
 import redis.asyncio as redis
