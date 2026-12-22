@@ -1,14 +1,21 @@
 import pytest
+import fakeredis
 import httpx
 import respx
 from fastapi.testclient import TestClient
-from link_preview_api.main import DICT_CACHE, app
+from link_preview_api.main import app
 
 client = TestClient(app)
-
+# use a pretend, in-memory Redis
 @pytest.fixture(autouse=True)
-def clear_cache():
-    DICT_CACHE.clear()
+def fake_cache(monkeypatch):
+    fake = fakeredis.FakeAsyncRedis()
+    monkeypatch.setattr("link_preview_api.main.cache", fake) #temporarily replace this thing with that
+    #link_preview_api.main.cache is what to replace. it is the cache variable in main.py
+    return fake 
+# def clear_cache():
+#     DICT_CACHE.clear() removed DICT_CACHE in favour of Redis 
+
 
 async def fake_ssrf_check(url):
     """Blocks localhost; everything else is treated as public."""

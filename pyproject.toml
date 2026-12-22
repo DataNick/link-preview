@@ -11,6 +11,7 @@ dependencies = [
     "beautifulsoup4>=4.15.0",
     "fastapi[standard]>=0.167.0",
     "httpx>=0.29.0",
+    "redis>=8.2.1",
 ]
 
 [project.scripts]
@@ -22,6 +23,7 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "fakeredis>=2.42.0",
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
     "respx>=0.23.1",

@@ -27,6 +27,21 @@ The server runs at http://127.0.0.1:8000 and reloads when you save a file.
 
 Interactive docs for every endpoint are at http://127.0.0.1:8000/docs.
 
+## Start Redis
+The API caches previews in Redis. With Docker running:
+```bash
+docker run -d --name redis -p 6379:6379 redis:7
+```
+If the container already exists, use `docker start redis`.
+
+Previews are cached for 1 hour. Set `REDIS_URL` to use a different Redis server (default: `redis://localhost:6379`).
+
+To stop it, and to start it again later:
+```bash
+docker stop redis
+docker start redis
+```
+
 ### Example
 ```
 curl "http://127.0.0.1:8000/preview?url=https://github.com"

@@ -3,24 +3,33 @@ from fastapi import HTTPException
 import httpx
 import time
 import asyncio
+import os
+import redis.asyncio as redis
 from link_preview_api.preview_parser import extract_tags
 from link_preview_api.schemas import PreviewResponse, BatchResponse, BatchItem, BatchRequest
 from link_preview_api.url_check import ssrf_check
 
 MAX_REDIRECTS = 5
 CACHE_TTL = 3600  # Cache Time-To-Live in seconds (1 hour)
-DICT_CACHE = {}  # In-memory cache for storing previews
+# DICT_CACHE = {}  # In-memory cache for storing previews
+# Remove DICT_CACHE in favour of REDIS caching
+
+REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379")
+cache = redis.from_url(REDIS_URL)
+
 
 app = FastAPI()
 
 async def fetch_preview(url: str) -> PreviewResponse:
     original_url = url  # Store the original URL for caching purposes
     # Check if the URL is already cached and still valid
-    entry = DICT_CACHE.get(original_url)
-    if entry:
-        timestamp, cached_preview = entry
-        if time.time() - timestamp < CACHE_TTL:
-            return cached_preview
+    # entry = DICT_CACHE.get(original_url)
+    cached = await cache.get(f"preview:{original_url}")
+    if cached:
+        # timestamp, cached_preview = entry
+        # if time.time() - timestamp < CACHE_TTL:
+        #     return cached_preview
+        return PreviewResponse.model_validate_json(cached)
 
     headers = {"User-Agent": "Mozilla/5.0 (compatible; LinkPreviewBot/0.1)"}
     try:
@@ -46,7 +55,8 @@ async def fetch_preview(url: str) -> PreviewResponse:
         raise HTTPException(status_code=502, detail=f"Upstream returned error: {e.response.status_code} - {e.response.reason_phrase}") 
 
     result = PreviewResponse(**extract_tags(r.text, str(r.url)))  # Cache the successful preview
-    DICT_CACHE[original_url] = (time.time(), result)
+    # DICT_CACHE[original_url] = (time.time(), result)
+    await cache.set(f"preview:{original_url}", result. model_dump_json(), ex=CACHE_TTL)
     # return DICT_CACHE[url]  # Return the cached preview
     return result  # Return the cached preview
     # return extract_tags(r.text, str(r.url))
