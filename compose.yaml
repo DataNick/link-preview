@@ -1,0 +1,16 @@
+services:
+  api:
+    build: .                          # build from your Dockerfile
+    develop:
+      watch:
+        - action: rebuild   # rebuild and restart the API
+          path: .           # when a file in this folder changes
+    ports:
+      - "8000:8000"                   # your Mac's port : container's port
+    environment:
+      REDIS_URL: redis://redis:6379   # where to find Redis
+    depends_on:
+      - redis                         # start Redis first
+
+  redis:
+    image: redis:7                    # ready-made, nothing to build

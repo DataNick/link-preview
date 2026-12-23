@@ -13,11 +13,6 @@ A small FastAPI service that returns preview data (title, description, image) fo
 
 `uv sync` creates a virtual environment and installs every dependency from `uv.lock`.
 
-## Run the server
-    uv run fastapi dev src/link_preview_api/main.py
-
-The server runs at http://127.0.0.1:8000 and reloads when you save a file.
-
 ## Endpoints
 | Method | Path | Description |
 |--------|------|-------------|
@@ -127,9 +122,45 @@ The API is then available at http://localhost:8000 (try `/health`, or the intera
 
 The image uses `python:3.14-slim` and installs dependencies with `uv sync --frozen` from `uv.lock`, so the container runs the same versions as local development. Dependencies are installed in their own layer, so rebuilding after a code change takes seconds.
 
-## Running locally
+## Run it
+
+You need [Docker Desktop](https://www.docker.com/products/docker-desktop/).
+
+```bash
+docker compose up --build
+```
+
+Then open http://localhost:8000/docs to try the API.
+
+This starts two containers:
+
+- **api**: the FastAPI app, on port 8000
+- **redis**: the cache for link previews
+
+Stop everything with `docker compose down`.
+
+### Developing
+
+Rebuild and restart the API each time you save a file:
+
+```bash
+docker compose up --build --watch
+```
+
+### Configuration
+
+| Variable | What it does | Value in Compose |
+|---|---|---|
+| `REDIS_URL` | Where to find Redis | `redis://redis:6379` |
+
+<!-- ## Running locally
 
 ```bash
 uv sync
 uv run uvicorn link_preview_api.main:app --app-dir src --reload
 ```
+
+## Run the server
+    uv run fastapi dev src/link_preview_api/main.py
+
+The server runs at http://127.0.0.1:8000 and reloads when you save a file. -->
