@@ -164,3 +164,22 @@ uv run uvicorn link_preview_api.main:app --app-dir src --reload
     uv run fastapi dev src/link_preview_api/main.py
 
 The server runs at http://127.0.0.1:8000 and reloads when you save a file. -->
+
+## Next steps
+
+### To finish
+- [ ] Limit how many URLs a batch fetches at once (`asyncio.Semaphore`)
+- [ ] Tests: redirects, too many redirects, blocked internal addresses, timeouts, and a batch where one URL fails
+- [ ] Run the tests on every push with GitHub Actions
+- [ ] Measure p95 latency with k6, cache off and on, and add the numbers here
+- [ ] Write up what I chose and why
+
+### To make it sturdier
+- [ ] Keep working when Redis is down (treat it as a cache miss)
+- [ ] Stampede protection: if many requests want the same uncached URL, fetch it once
+- [ ] Share one `httpx.AsyncClient` across requests, using FastAPI's lifespan
+- [ ] Close the DNS rebinding gap: connect to the same IP address that was checked
+- [ ] Cap the response size and only parse HTML
+
+### Cleanup
+- [ ] Remove the old `DICT_CACHE` comments and the `/items` practice route
